@@ -5,7 +5,7 @@
 > 对照答案：`docs/SCHEDULER_STUDY_GUIDE.md`、`docs/review-2026-11-18.md`、`docs/SCHEDULER_CALLCHAIN.md`。
 > 后续每一步的流程图都追加到本文档（图 8、图 9……），不要只留在聊天里。
 
-- 当前进度：第 10 步 `selectHost`（第 9 步已通过）
+- 当前进度：第 11 步 `assume`（第 10 步已通过）
 - 最近整理：2026-11-24
 
 ## 目录
@@ -20,6 +20,7 @@
 - 图 8：第 8 步 prioritizeNodes
 - 图 9：第 9 步 RunScorePlugins
 - 图 10：第 10 步 selectHost
+- 图 11：第 11 步 assume
 - 填空表
 - 自查清单
 - 用法
@@ -405,7 +406,7 @@ graph TD
 3. `TotalScore` 在哪一步累加？公式是什么？
 4. `SkipScorePlugins` 谁设置？Score / NormalizeScore 失败怎么返回？
 
-## 图 10：第 10 步 `selectHost`（当前）
+## 图 10：第 10 步 `selectHost`（已通过）
 
 对象：`schedule_one.go:873-919`
 
@@ -414,16 +415,16 @@ graph TD
 ```mermaid
 graph TD
   A["selectHost(nodeScoreList, count)"] --> B{"列表为空?"}
-  B -->|"是"| C["填：返回什么"]
+  B -->|"是"| C["填：return "", nil, errEmptyPriorityList"]
   B -->|"否"| D["建最大堆，按 TotalScore 降序"]
   D --> E["弹出最高分，selectedIndex = 0"]
   E --> F{"还有节点?"}
-  F -->|"否"| M["填：返回什么"]
+  F -->|"否"| M["填：没有剩余节点，直接跳到交换 / 截断 / 返回"]
   F -->|"是"| G["取下一个节点 ns"]
   G --> H{"ns 分数 == 最高分?"}
-  H -->|"是"| I["填：怎么抽样"]
+  H -->|"是"| I["填：cntOfMaxScore++，1/cntOfMaxScore概率把候选改为当前同分节点的下标。"]
   H -->|"否"| J{"已收满 count 个?"}
-  J -->|"是"| L["填：继续还是停"]
+  J -->|"是"| L["填：停"]
   J -->|"否"| K["追加到结果列表"]
   I --> K
   K --> F
@@ -438,6 +439,86 @@ graph TD
 2. 为什么用最大堆？`count` 参数是什么？
 3. 同分时为什么蓄水池抽样？`cntOfMaxScore` 和 `rand.Intn(cntOfMaxScore) == 0` 怎么保证均匀？
 4. 为什么返回列表的第一个一定是选中的节点？`selectedIndex` 交换做了什么？
+
+## 图 11：第 11 步 `assume`（已通过）
+
+对象：`schedule_one.go:946-963`、`cache.go:361-374`
+
+### 11-1 assume 与 cache 记账
+
+```mermaid
+graph TD
+  A["assume(assumed, host)"] --> B["填：改assumed.Spec.NodeName = host"]
+  B --> C["Cache.AssumePod"]
+  C --> D{"Pod 已在 cache?"}
+  D -->|"是"| E["填：return pod is in the cache,"return err]
+  D -->|"否"| F["addPod(assume=true)"]
+  F --> G["填：return cache.addPod(logger, pod, true)"]
+  G --> H["DeleteNominatedPodIfExists"]
+  H --> I["返回 nil"]
+```
+
+
+schedulingCycle
+ ├─ SchedulePod -> schedulePod
+ │   ├─ findNodesThatFitPod
+ │   ├─ prioritizeNodes
+ │   └─ selectHost  -> host
+ └─ assume(assumedPod, scheduleResult.SuggestedHost)
+
+### 第 11 步要填的 4 个空
+
+1. `assume` 改了 `assumed` 的哪个字段？为什么要先改？
+2. `Cache.AssumePod` 发现 Pod 已在 cache 时返回什么？`addPod(assume=true)` 写了哪三样？
+3. 为什么 assume 之后要 `DeleteNominatedPodIfExists`？
+4. 为什么 bind 还没成功就先 assume？如果后续失败，谁来退账？
+
+## 图 12：第 12 步 `bind`（当前）
+
+### 12-1 bind 主链
+
+```mermaid
+graph TD
+  A["bindingCycle"] --> B["WaitOnPermit"]
+  B --> C["RunPreBindPlugins"]
+  C --> D["SchedulingQueue.Done"]
+  D --> E["bind"]
+  E --> F["defer finishBinding"]
+  E --> G["extendersBinding"]
+  G -->|"bound"| H["填：返回什么？"]
+  G -->|"未 bound"| I["RunBindPlugins"]
+  I --> J["DefaultBinder.Bind"]
+  J --> K["Pods(ns).Bind（HTTP POST）"]
+  K -->|"成功"| L["填：finishBinding 做什么？"]
+  K -->|"失败"| M["填：谁退账？"]
+```
+
+### 12-2 失败退账
+
+```mermaid
+graph TD
+  A["bind 返回非 Success"] --> B["bindingCycle 返回 status"]
+  B --> C["ScheduleOne 的子 goroutine"]
+  C --> D["handleBindingCycleError"]
+  D --> E["填：退账两个动作？"]
+  E --> F["填：队列怎么处理？"]
+  F --> G["FailureHandler"]
+```
+
+### 12-3 PostBind
+
+```mermaid
+graph TD
+  A["bind 成功"] --> B["RunPostBindPlugins"]
+  B --> C["填：能失败吗？做什么？"]
+```
+
+第 12 步要填的 4 个空：
+
+1. `bind` 里为什么用 `defer finishBinding`？成功/失败分别做什么？
+2. `extendersBinding` 和 `RunBindPlugins` 的顺序？`bind` 自身发 HTTP 吗？最终谁发？
+3. `DefaultBinder.Bind` 构造什么、调用哪个接口？失败返回什么？
+4. `Pods.Bind` 失败后谁退账？两个动作 + 队列处理？
 
 ## 填空表
 

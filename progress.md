@@ -1,8 +1,8 @@
 # 进度总表
 
-- 最近更新：2026-11-24
+- 最近更新：2026-11-27
 - 当前任务：**T1-1 追一个 Pod 的一生**
-- 当前粒度：**细颗粒 12 步 · 第 9 步（`RunScorePlugins`）已通过；下一步第 10 步（`selectHost`）**
+- 当前粒度：**细颗粒 12 步 · 第 11 步（`assume`）已通过；下一步第 12 步（`bind`）**
 - 源码版本：kube-scheduler v1.32.0
 - 每日执行：见 `plan/daily-plan.md`
 - 源码位置：各机器用 `scripts/setup-source.*` 拉取；本仓库不提交源码
@@ -14,10 +14,9 @@
 
 ## 下次入口
 
-1. 粗颗粒层与细颗粒第 2–9 步已通过（G13–G29 关闭；第 7 步 nominated pods 两轮已并入第 6 步）。
-2. 第 8 步 `prioritizeNodes` 已通过（`schedule_one.go:755`）；8-2 的 `selectHost` 同分抽样留到第 10 步复测。
-3. 下一步：第 10 步 `selectHost`（`schedule_one.go:873`）——同分蓄水池抽样。
-4. G1（cache/queue 混用）仍为 must-fix。
+1. 粗颗粒层与细颗粒第 2–11 步已通过（G13–G32 关闭）。
+2. 下一步：第 12 步 `bind`（`schedule_one.go:968`）——extender → `RunBindPlugins` → `DefaultBinder.Bind` → HTTP；失败谁退账。
+3. G1（cache/queue 混用）仍为 must-fix。
 
 ## 细颗粒第 2 步记录（2026-11-13）
 
@@ -243,6 +242,54 @@
 
 **G27 / G28 / G29 → fixed。第 9 步通过。**
 
+## 细颗粒第 10 步记录（2026-11-24，已通过）
+
+对象：`selectHost`（[`schedule_one.go:873-919`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/schedule_one.go#L873)）
+
+### 本轮问答与判定
+
+| 题 | 你的答案 | 判定 | 纠正 |
+|---|---|---|---|
+| 10-1 输入 / 输出 | 输入得分列表和要选出的节点数；输出 host、top 列表、error；空列表返回 `"", nil, errEmptyPriorityList` | ✅ | 正确：只选一个 host，`count` 是 top 列表长度 |
+| 10-2 最大堆 / `count` | 只选一个 host、返回 top N 用于报告；最大堆适合取最高分 | ✅ | 正确；`count` 只影响返回列表长度 |
+| 10-3 同分蓄水池 | `1/cntOfMaxScore` 概率替换，保证同分节点等概率 | ✅ | 正确：避免总选第一个，均匀打散 |
+| 10-4 `selectedIndex` 交换 | 交换后第一个是蓄水池选中的候选节点；host 是 string | ✅ | 正确；精确说 `selectHost` 返回 `sortedNodeScoreList[0].Name`，`schedulePod` 作为 `SuggestedHost` |
+
+### 复述结果（2026-11-24）
+
+1. 只选一个 host，`count` 是返回 top N 用于报告。✅
+2. 交换后 `sortedNodeScoreList[0]` 是蓄水池选中的候选节点；`selectHost` 返回它的 `Name` 字符串作为 host。✅
+
+**G30 / G31 → fixed。第 10 步通过。**
+
+## 细颗粒第 11 步记录（2026-11-27）
+
+对象：`assume`（[`schedule_one.go:946-963`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/schedule_one.go#L946)）、`Cache.AssumePod`（[`cache.go:361-374`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/backend/cache/cache.go#L361)）
+
+### 本轮问答与判定
+
+| 题 | 你的答案 | 判定 | 纠正 |
+|---|---|---|---|
+| 11-1 改哪个字段 | `assumed.Spec.NodeName = host`；cache 用 NodeName 定位节点 | ✅ | 对；`addPod` 用 `pod.Spec.NodeName` 找 `cache.nodes` |
+| 11-2 AssumePod / addPod | 已存在返回 “pod is in the cache”；写了 `cache.nodes`、`moveNodeInfoToHead`、`podState` | 🟡 | 漏了 `n.info.AddPod(pod)`（节点资源账本）和 `cache.assumedPods.Insert(key)`（assume 标记）；`moveNodeInfoToHead` 只是 LRU |
+| 11-3 删提名 | 不清理会导致资源重复使用 | ✅ | 下一轮 `addNominatedPods` 会把这个 Pod 再加进 NodeInfo，重复计资源 |
+| 11-4 assume 与退账 | bind 异步耗时；失败用 `RunReservePluginsUnreserve` + `Cache.ForgetPod` | ✅ | 补充：Reserve/Permit 失败在 `schedulingCycle` 内联退账；bind 失败在 `handleBindingCycleError`；动作相同 |
+
+### 追问结果（2026-11-27）
+
+| # | 判定 | 要点 |
+|---|---|---|
+| 1 | 🟡 | 补了 `podStates` 和 `assumedPods.Insert(key)`，仍漏 `n.info.AddPod(pod)`（节点资源账本）；「等 TTL 过期」不准确：默认 `durationToExpireAssumedPod=0`，`cleanupAssumedPods` 不生效 |
+| 2 | ✅ | Reserve/Permit 内联退账；Bind 走 `handleBindingCycleError` + `FailureHandler`；两个退账动作相同 |
+
+### 追问结果（2026-11-27）
+
+- `addPod` 的节点资源账本：`n.info.AddPod(pod)`；不加则不扣资源，后续可能超配。
+
+**G32 → fixed。第 11 步通过。**
+
+## 追问复盘（2026-11-10 已答完）
+
 ## 追问复盘（2026-11-10 已答完）
 
 | # | 结果 | 要点 |
@@ -280,7 +327,7 @@
 |---|---|---|---|---|
 | T0-1 | 让调度器说话 | W1 必做 | 🟡 有产出，未验收 | `logs/` 有 v=5 窗口与 describe |
 | T0-2 | 亲手制造一次 FailedScheduling | W1 必做 | 🟡 有产出，未验收 | `logs/08–10` + 失败矩阵 |
-| T1-1 | 追一个 Pod 的一生 | W1 必做 | 🔄 进行中 | 粗颗粒已过；细颗粒第 2–9 步已过，下一步第 10 步 `selectHost` |
+| T1-1 | 追一个 Pod 的一生 | W1 必做 | 🔄 进行中 | 粗颗粒已过；细颗粒第 2–10 步已过，下一步第 11 步 `assume` |
 | T1-2 | 找到那个 goroutine 的边界 | W1 弹性 | ⬜ 未开始 | 与 T1-1 第 4/12 步重叠 |
 | T1-3 | 多个插件怎么合并成一个分数 | W2 弹性 | ⬜ 未开始 | |
 | T2-0 | 先把 kube-scheduler 编译出来 | W2 必做 | ⬜ 未开始 | |
@@ -339,7 +386,9 @@
 - [x] 细颗粒第 6 步（`findNodesThatPassFilters`，2026-11-24 通过；第 7 步 nominated pods 两轮并入本步）
 - [x] 细颗粒第 8 步（`prioritizeNodes`，2026-11-24 通过）
 - [x] 细颗粒第 9 步（`RunScorePlugins`，2026-11-24 通过）
-- [~] 细颗粒第 10 步（`selectHost`）
+- [x] 细颗粒第 10 步（`selectHost`，2026-11-24 通过）
+- [x] 细颗粒第 11 步（`assume`，2026-11-27 通过）
+- [~] 细颗粒第 12 步（`bind`）
 - [ ] 终检：不看图口述完整链路
 
 ## 盲区台账
@@ -375,6 +424,9 @@
 | G27 | 把 `pluginToNodeScores` 说成「单个节点里的各插件得分」；实际是 `map[插件名] -> 所有节点的分数列表` | fixed（2026-11-24，已复述） |
 | G28 | 把 `SkipScorePlugins` 的来源说成 Filter / 单节点短路；实际由 `RunPreScorePlugins` 写入 | fixed（2026-11-24，已复述） |
 | G29 | 把 `RunScorePlugins` 的错误分支说成「打印 error / cancel 当前插件 / 下一个 chunk 前退出」；实际是 errCh + cancel ctx，当前 checkNode 立即返回 | fixed（2026-11-24，已复述） |
+| G30 | 把 `selectHost` 的 `count` 当成「选出多个 host」；实际只选一个 host，`count` 是 top 列表长度 | fixed（2026-11-24，已复述） |
+| G31 | 没答到 `sortedNodeScoreList[0]` 必须是最终 host 的契约；交换是为把蓄水池选中的节点放到首位 | fixed（2026-11-24，已复述） |
+| G32 | `addPod(assume=true)` 漏 `n.info.AddPod(pod)` / `assumedPods.Insert(key)` | fixed（2026-11-27，已复述） |
 
 ## 会话日志
 
@@ -409,6 +461,10 @@
 - **2026-11-24**：完成细颗粒第 6 步 `findNodesThatPassFilters`（含 nominated pods 两轮）。6-1 / 6-2 细节判 🟡 并纠正；6-3 / 6-4 复述通过；G22 / G23 fixed。下一步第 8 步 `prioritizeNodes`。
 - **2026-11-24（续）**：完成细颗粒第 8 步 `prioritizeNodes`。8-1 / 8-3 / 8-4 复述通过；8-2 的 `selectHost` 同分抽样留到第 10 步复测；G24–G26 fixed。下一步第 9 步 `RunScorePlugins`。
 - **2026-11-24（续2）**：完成细颗粒第 9 步 `RunScorePlugins`。三阶段并发粒度、`pluginToNodeScores` 不加锁、NormalizeScore / 权重阶段、错误分支均复述通过；G27–G29 fixed。下一步第 10 步 `selectHost`。
+- **2026-11-24（续3）**：完成细颗粒第 10 步 `selectHost`。输入输出、同分蓄水池、`count` 语义、`selectedIndex` 交换均复述通过；G30 / G31 fixed。下一步第 11 步 `assume`。
+- **2026-11-27（第 11 步复测）**：11-1/11-3/11-4 ✅；11-2 🟡（漏 `n.info.AddPod` 与 `assumedPods.Insert`）。新增 G32。待答 2 道追问。
+- **2026-11-27（第 11 步追问）**：第 2 题 ✅；第 1 题补了 `podStates` / `assumedPods`，仍漏 `n.info.AddPod(pod)`；TTL 说法不准确。待答 1 句。
+- **2026-11-27（第 11 步收口）**：`n.info.AddPod(pod)` 与超配后果答对；G32 关闭，第 11 步通过。
 
 ## 更新规则
 
