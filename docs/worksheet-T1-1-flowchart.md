@@ -477,6 +477,18 @@ schedulingCycle
 
 ### 12-1 bind 主链
 
+for _, pl := range f.bindPlugins {
+	status = f.runBindPlugin(...)
+	if status.IsSkip() {
+		continue                 // 跳过不干活的
+	}
+	if !status.IsSuccess() {
+		return status            // 失败即失败
+	}
+	return status                // 成功立即返回，后面的插件不执行
+}
+这样简化看函数！！！
+
 ```mermaid
 graph TD
   A["bindingCycle"] --> B["WaitOnPermit"]
@@ -485,7 +497,7 @@ graph TD
   D --> E["bind"]
   E --> F["defer finishBinding"]
   E --> G["extendersBinding"]
-  G -->|"bound"| H["填：返回什么？"]
+  G -->|"bound"| H["填：return framework.AsStatus(err)"]
   G -->|"未 bound"| I["RunBindPlugins"]
   I --> J["DefaultBinder.Bind"]
   J --> K["Pods(ns).Bind（HTTP POST）"]
@@ -500,8 +512,8 @@ graph TD
   A["bind 返回非 Success"] --> B["bindingCycle 返回 status"]
   B --> C["ScheduleOne 的子 goroutine"]
   C --> D["handleBindingCycleError"]
-  D --> E["填：退账两个动作？"]
-  E --> F["填：队列怎么处理？"]
+  D --> E["填：RunReservePluginsUnreserve和forgetpod"]
+  E --> F["填：看status是否为rejected，若是的话，那么将他从队列挪到backoffqueue，反之移到activeQ"]
   F --> G["FailureHandler"]
 ```
 
@@ -510,7 +522,7 @@ graph TD
 ```mermaid
 graph TD
   A["bind 成功"] --> B["RunPostBindPlugins"]
-  B --> C["填：能失败吗？做什么？"]
+  B --> C["填：不能失败，只发通知以及清理 CycleState 里的暂存数据"]
 ```
 
 第 12 步要填的 4 个空：
