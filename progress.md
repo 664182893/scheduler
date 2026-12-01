@@ -1,8 +1,8 @@
 # 进度总表
 
-- 最近更新：2026-11-27
+- 最近更新：2026-11-30
 - 当前任务：**T1-1 追一个 Pod 的一生**
-- 当前粒度：**细颗粒 12 步 · 第 11 步（`assume`）已通过；下一步第 12 步（`bind`）**
+- 当前粒度：**细颗粒 12 步 · 全部通过；下一步终检（不看图口述完整链路）**
 - 源码版本：kube-scheduler v1.32.0
 - 每日执行：见 `plan/daily-plan.md`
 - 源码位置：各机器用 `scripts/setup-source.*` 拉取；本仓库不提交源码
@@ -14,9 +14,9 @@
 
 ## 下次入口
 
-1. 粗颗粒层与细颗粒第 2–11 步已通过（G13–G32 关闭）。
-2. 下一步：第 12 步 `bind`（`schedule_one.go:968`）——extender → `RunBindPlugins` → `DefaultBinder.Bind` → HTTP；失败谁退账。
-3. G1（cache/queue 混用）仍为 must-fix。
+1. 粗颗粒层与细颗粒第 2–12 步已通过（G13–G34 关闭）。
+2. 下一步：**终检**——不看图口述 6 阶段 + 关键函数输入/输出/失败分支（`docs/T1-1-pod-lifecycle-6stages.md`）。
+3. G1（cache/queue 混用）仍为 must-fix；G2/G3/G5/G6 待终检时一并收口。
 
 ## 细颗粒第 2 步记录（2026-11-13）
 
@@ -288,6 +288,26 @@
 
 **G32 → fixed。第 11 步通过。**
 
+## 细颗粒第 12 步记录（2026-11-30，已通过）
+
+对象：`bind`（[`schedule_one.go:965-979`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/schedule_one.go#L965)）、`bindingCycle`（[`:265-343`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/schedule_one.go#L265)）、`handleBindingCycleError`（[`:345-377`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/schedule_one.go#L345)）、`DefaultBinder.Bind`（[`default_binder.go:51-63`](https://github.com/kubernetes/kubernetes/blob/v1.32.0/pkg/scheduler/framework/plugins/defaultbinder/default_binder.go#L51)）
+
+### 本轮问答与判定
+
+| 题 | 你的答案 | 判定 | 纠正 |
+|---|---|---|---|
+| 12-1 `finishBinding` | 成功标 `bindingFinished` 防 TTL 清理误杀；成功 `FinishBinding`，失败 `Unreserve` + `ForgetPod` | ✅ | 补：失败路径最后还有 `FailureHandler` 把 Pod 放回队列 |
+| 12-2 Extender 与插件顺序 | 先 `extendersBinding` 再 `RunBindPlugins`；`bind` 自身不发，`DefaultBinder` 走 POST | 🟡 | 二者是互斥短路：`bound=true` 时 `RunBindPlugins` 不执行（成功也跳过）；`IsIgnorable` 的 error 只 `continue` |
+| 12-3 `DefaultBinder.Bind` | 未答 | — | 构造 `v1.Binding`（ns/name/uid + `Target{Node}`）；`Pods(ns).Bind` → `POST /api/v1/namespaces/{ns}/pods/{name}/binding`；失败 `framework.AsStatus(err)` |
+| 12-4 失败退账 | `handleBindingCycleError` → `RunReservePluginsUnreserve` + `ForgetPod`；队列用 `MoveAllToActiveOrBackoffQueue` | 🟡 | `MoveAllToActiveOrBackoffQueue` 是广播 `EventAssignedPodDelete` 让其他 Pod 重评；Rejected 时 defer + 过滤自身；本 Pod 由 `FailureHandler` 放回队列 |
+
+### 复述结果（2026-11-30）
+
+1. `bound == true` 时不跑 `RunBindPlugins`。✅
+2. `MoveAllToActiveOrBackoffQueue` 挪的是其他受影响的 Pod，不是失败 Pod 自己。✅
+
+**G33 / G34 → fixed。第 12 步通过。**
+
 ## 追问复盘（2026-11-10 已答完）
 
 ## 追问复盘（2026-11-10 已答完）
@@ -327,7 +347,7 @@
 |---|---|---|---|---|
 | T0-1 | 让调度器说话 | W1 必做 | 🟡 有产出，未验收 | `logs/` 有 v=5 窗口与 describe |
 | T0-2 | 亲手制造一次 FailedScheduling | W1 必做 | 🟡 有产出，未验收 | `logs/08–10` + 失败矩阵 |
-| T1-1 | 追一个 Pod 的一生 | W1 必做 | 🔄 进行中 | 粗颗粒已过；细颗粒第 2–10 步已过，下一步第 11 步 `assume` |
+| T1-1 | 追一个 Pod 的一生 | W1 必做 | 🔄 进行中 | 粗颗粒已过；细颗粒第 2–12 步已过，下一步终检口述 |
 | T1-2 | 找到那个 goroutine 的边界 | W1 弹性 | ⬜ 未开始 | 与 T1-1 第 4/12 步重叠 |
 | T1-3 | 多个插件怎么合并成一个分数 | W2 弹性 | ⬜ 未开始 | |
 | T2-0 | 先把 kube-scheduler 编译出来 | W2 必做 | ⬜ 未开始 | |
@@ -388,7 +408,7 @@
 - [x] 细颗粒第 9 步（`RunScorePlugins`，2026-11-24 通过）
 - [x] 细颗粒第 10 步（`selectHost`，2026-11-24 通过）
 - [x] 细颗粒第 11 步（`assume`，2026-11-27 通过）
-- [~] 细颗粒第 12 步（`bind`）
+- [x] 细颗粒第 12 步（`bind`，2026-11-30 通过）
 - [ ] 终检：不看图口述完整链路
 
 ## 盲区台账
@@ -427,6 +447,8 @@
 | G30 | 把 `selectHost` 的 `count` 当成「选出多个 host」；实际只选一个 host，`count` 是 top 列表长度 | fixed（2026-11-24，已复述） |
 | G31 | 没答到 `sortedNodeScoreList[0]` 必须是最终 host 的契约；交换是为把蓄水池选中的节点放到首位 | fixed（2026-11-24，已复述） |
 | G32 | `addPod(assume=true)` 漏 `n.info.AddPod(pod)` / `assumedPods.Insert(key)` | fixed（2026-11-27，已复述） |
+| G33 | 把 `bind` 的 `extendersBinding` 与 `RunBindPlugins` 当成串行关系；实际 `bound=true` 时短路，插件链不执行 | fixed（2026-11-30，已复述） |
+| G34 | 把 `MoveAllToActiveOrBackoffQueue` 当成「挪失败 Pod 自己」；实际广播事件让其他 Pod 重评，本 Pod 由 `FailureHandler` 放回 | fixed（2026-11-30，已复述） |
 
 ## 会话日志
 
@@ -465,6 +487,7 @@
 - **2026-11-27（第 11 步复测）**：11-1/11-3/11-4 ✅；11-2 🟡（漏 `n.info.AddPod` 与 `assumedPods.Insert`）。新增 G32。待答 2 道追问。
 - **2026-11-27（第 11 步追问）**：第 2 题 ✅；第 1 题补了 `podStates` / `assumedPods`，仍漏 `n.info.AddPod(pod)`；TTL 说法不准确。待答 1 句。
 - **2026-11-27（第 11 步收口）**：`n.info.AddPod(pod)` 与超配后果答对；G32 关闭，第 11 步通过。
+- **2026-11-30（第 12 步）**：完成细颗粒第 12 步 `bind`。12-1 / 12-4 主干 ✅；12-2 漏 Extender 短路、12-4 误读 `MoveAllToActiveOrBackoffQueue` 语义；`DefaultBinder.Bind` 未答，已给出。两点复述通过，G33 / G34 fixed。**细颗粒 12 步全部通过，下一步终检口述。** 同期重写 `docs/GIT_GUIDE.md` 为新手全指南并推送。
 
 ## 更新规则
 
