@@ -674,39 +674,39 @@
       "map": "pkg__scheduler__util__utils_test.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/config/v1/doc.go",
+      "file": "staging/src/k8s.io/kube-scheduler/config/v1/doc.go",
       "map": "staging__k8s.io__kube-scheduler__config__v1__doc.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/config/v1/register.go",
+      "file": "staging/src/k8s.io/kube-scheduler/config/v1/register.go",
       "map": "staging__k8s.io__kube-scheduler__config__v1__register.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/config/v1/types.go",
+      "file": "staging/src/k8s.io/kube-scheduler/config/v1/types.go",
       "map": "staging__k8s.io__kube-scheduler__config__v1__types.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/config/v1/types_pluginargs.go",
+      "file": "staging/src/k8s.io/kube-scheduler/config/v1/types_pluginargs.go",
       "map": "staging__k8s.io__kube-scheduler__config__v1__types_pluginargs.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/config/v1/zz_generated.deepcopy.go",
+      "file": "staging/src/k8s.io/kube-scheduler/config/v1/zz_generated.deepcopy.go",
       "map": "staging__k8s.io__kube-scheduler__config__v1__zz_generated.deepcopy.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/extender/v1/doc.go",
+      "file": "staging/src/k8s.io/kube-scheduler/extender/v1/doc.go",
       "map": "staging__k8s.io__kube-scheduler__extender__v1__doc.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/extender/v1/types.go",
+      "file": "staging/src/k8s.io/kube-scheduler/extender/v1/types.go",
       "map": "staging__k8s.io__kube-scheduler__extender__v1__types.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/extender/v1/types_test.go",
+      "file": "staging/src/k8s.io/kube-scheduler/extender/v1/types_test.go",
       "map": "staging__k8s.io__kube-scheduler__extender__v1__types_test.go.json"
     },
     {
-      "file": "staging/k8s.io/kube-scheduler/extender/v1/zz_generated.deepcopy.go",
+      "file": "staging/src/k8s.io/kube-scheduler/extender/v1/zz_generated.deepcopy.go",
       "map": "staging__k8s.io__kube-scheduler__extender__v1__zz_generated.deepcopy.go.json"
     }
   ]

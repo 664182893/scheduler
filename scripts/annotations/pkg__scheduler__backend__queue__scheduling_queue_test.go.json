@@ -183,6 +183,8 @@
   "3112": "后 10 个 Pod 不可入队。",
   "3114": "手动将它们标记为 gated=true。",
   "3123": "重置 PodInfo 的尝试次数，因其会影响退避时间计算。",
+  "3313": "观测值始终为 0，因为我们没有推进 fake clock。",
+  "3351": "观测值始终为 0，因为我们没有推进 fake clock。",
   "3390": "验证多次增删弹出中尝试次数正确更新且首次尝试时间不变。",
   "3405": "队列操作依次为 Add、Pop。",
   "3414": "队列操作依次为 Add、Pop、AddUnschedulableIfNotPresent、flushUnschedulablePodsLeftover、Pop。",
