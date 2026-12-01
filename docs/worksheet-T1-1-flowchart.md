@@ -501,8 +501,8 @@ graph TD
   G -->|"未 bound"| I["RunBindPlugins"]
   I --> J["DefaultBinder.Bind"]
   J --> K["Pods(ns).Bind（HTTP POST）"]
-  K -->|"成功"| L["填：finishBinding 做什么？"]
-  K -->|"失败"| M["填：谁退账？"]
+  K -->|"成功"| L["填：finishBinding 标记cache里面的pod记录，另外发送成功assign的事件。"]
+  K -->|"失败"| M["填：handleBindingCycleError来处理退账"]
 ```
 
 ### 12-2 失败退账
