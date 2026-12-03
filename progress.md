@@ -2,7 +2,7 @@
 
 - 最近更新：2026-12-02
 - 当前任务：**T1-1 追一个 Pod 的一生**
-- 当前粒度：**细颗粒 12 步已通过；终检 R1/R3 通过，R2 函数用途与失败交接复述进行中**
+- 当前粒度：**T1-1 终检完成；R1 完整口述通过，R3 盲区收口；R2 按要求补充参考答案后跳过**
 - 源码版本：kube-scheduler v1.32.0
 - 每日执行：见 `plan/daily-plan.md`
 - 源码位置：各机器用 `scripts/setup-source.*` 拉取；本仓库不提交源码
@@ -14,9 +14,9 @@
 
 ## 下次入口
 
-1. 粗颗粒层与细颗粒第 2–12 步已通过（G13–G34 关闭）。
-2. 终检 R1 六阶段口述与 R3 盲区复测已通过；G1–G6 全部收口。R2 函数用途与失败交接复述继续进行。
-3. 下一步：复述 `ScheduleOne`、`assume`、`bindingCycle` 的职责与失败交接。
+1. T1-1 粗颗粒、细颗粒第 2–12 步及终检均已完成；G1–G6、G13–G34 已收口。
+2. R1 完整口述通过；R3 盲区复测通过；R2 按用户要求跳过，已提供 `ScheduleOne` / `assume` / `bindingCycle` 参考答案。
+3. T1-1 已完成，无待继续的终检任务。
 
 ## 细颗粒第 2 步记录（2026-11-13）
 
@@ -347,7 +347,7 @@
 |---|---|---|---|---|
 | T0-1 | 让调度器说话 | W1 必做 | 🟡 有产出，未验收 | `logs/` 有 v=5 窗口与 describe |
 | T0-2 | 亲手制造一次 FailedScheduling | W1 必做 | 🟡 有产出，未验收 | `logs/08–10` + 失败矩阵 |
-| T1-1 | 追一个 Pod 的一生 | W1 必做 | 🔄 进行中 | 粗颗粒已过；细颗粒第 2–12 步已过，下一步终检口述 |
+| T1-1 | 追一个 Pod 的一生 | W1 必做 | ✅ 已验收 | 粗颗粒、细颗粒第 2–12 步及终检完成；R2 按要求跳过并补充参考答案 |
 | T1-2 | 找到那个 goroutine 的边界 | W1 弹性 | ⬜ 未开始 | 与 T1-1 第 4/12 步重叠 |
 | T1-3 | 多个插件怎么合并成一个分数 | W2 弹性 | ⬜ 未开始 | |
 | T2-0 | 先把 kube-scheduler 编译出来 | W2 必做 | ⬜ 未开始 | |
@@ -409,7 +409,7 @@
 - [x] 细颗粒第 10 步（`selectHost`，2026-11-24 通过）
 - [x] 细颗粒第 11 步（`assume`，2026-11-27 通过）
 - [x] 细颗粒第 12 步（`bind`，2026-11-30 通过）
-- [ ] 终检：不看图口述完整链路
+- [x] 终检：不看图口述完整链路（已完成；R2 按要求跳过，参考答案已补齐）
 
 ## 盲区台账
 
@@ -488,7 +488,7 @@
 - **2026-11-27（第 11 步追问）**：第 2 题 ✅；第 1 题补了 `podStates` / `assumedPods`，仍漏 `n.info.AddPod(pod)`；TTL 说法不准确。待答 1 句。
 - **2026-11-27（第 11 步收口）**：`n.info.AddPod(pod)` 与超配后果答对；G32 关闭，第 11 步通过。
 - **2026-11-30（第 12 步）**：完成细颗粒第 12 步 `bind`。12-1 / 12-4 主干 ✅；12-2 漏 Extender 短路、12-4 误读 `MoveAllToActiveOrBackoffQueue` 语义；`DefaultBinder.Bind` 未答，已给出。两点复述通过，G33 / G34 fixed。**细颗粒 12 步全部通过，下一步终检口述。** 同期重写 `docs/GIT_GUIDE.md` 为新手全指南并推送。
-- **2026-12-02（终检 R1–R3）**：R1 六阶段口述通过；确认 `schedulingCycle = schedulePod → assume → Reserve → Permit`，`FinishBinding` 只标记、不删 assumedPods、不销账，Scheduled 事件由 `finishBinding` 成功路径发送。R2 对 `findNodesThatFitPod` / `prioritizeNodes` / `handleBindingCycleError`、`schedulePod` / `findNodesThatPassFilters` / `bind` 做用途与错误交接复述；校正 FitError 上抛链、Filter 两轮含义、Extender 短路与绑定失败回退。R3 G1–G6 全部通过；G6 最终复述为 ScheduleOne 的 goroutine 调用 `bindingCycle`，检查失败后调用 `handleBindingCycleError`。下一步继续 R2。
+- **2026-12-02（终检完成）**：R1 完整六阶段口述通过；R3 的 G1–G6 全部收口。R2 函数用途与失败交接已完成部分复述与纠正；用户要求跳过剩余复述，已补充 `ScheduleOne` / `assume` / `bindingCycle` 参考答案，不记作独立复述通过。用户确认完整口述已完成，T1-1 终检结束。
 
 ## 更新规则
 
