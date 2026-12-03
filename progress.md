@@ -2,7 +2,7 @@
 
 - 最近更新：2026-12-02
 - 当前任务：**T1-1 追一个 Pod 的一生**
-- 当前粒度：**细颗粒 12 步已通过；终检 R1 通过，R2/R3 进行中（G1/G2/G3/G4/G6 待收口）**
+- 当前粒度：**细颗粒 12 步已通过；终检 R1/R3 通过，R2 函数用途与失败交接复述进行中**
 - 源码版本：kube-scheduler v1.32.0
 - 每日执行：见 `plan/daily-plan.md`
 - 源码位置：各机器用 `scripts/setup-source.*` 拉取；本仓库不提交源码
@@ -15,8 +15,8 @@
 ## 下次入口
 
 1. 粗颗粒层与细颗粒第 2–12 步已通过（G13–G34 关闭）。
-2. 终检 R1 六阶段口述已通过；R2 函数用途与失败交接、R3 盲区复测进行中。
-3. G5（`SchedulingQueue.Done`）已复述通过；G1（cache/queue 区分）仍待补队列职责，G2/G3/G4/G6 尚待收口。
+2. 终检 R1 六阶段口述已通过；R3 中 G1–G5 已收口，G6 调度/绑定周期失败调用者待复述确认；R2 函数用途与失败交接复述继续进行。
+3. 下一步先复述 G6 的准确调用顺序，再继续 R2。
 
 ## 细颗粒第 2 步记录（2026-11-13）
 
@@ -415,12 +415,12 @@
 
 | 编号 | 盲区 | 状态 |
 |---|---|---|
-| G1 | 把 `NextPod` 当「入队」；cache 与 queue 混用 | **open · must-fix**（已答 cache 职责，待补 queue 职责） |
-| G2 | 选节点整段缺失（`ScheduleOne` 后直接跳到 `assume`） | open |
-| G3 | 把 `handleBindingCycleError` 当主干 | open |
-| G4 | 把 `NewCycleState` 当 PreFilter / 认为它让 Pod 进 activeQ | open |
+| G1 | 把 `NextPod` 当「入队」；cache 与 queue 混用 | fixed（2026-12-02，已复述 cache / queue 职责） |
+| G2 | 选节点整段缺失（`ScheduleOne` 后直接跳到 `assume`） | fixed（2026-12-02，已复述 0/1/多可行节点分支） |
+| G3 | 把 `handleBindingCycleError` 当主干 | fixed（2026-12-02，已澄清失败分支及其他 Pod 重新评估） |
+| G4 | 把 `NewCycleState` 当 PreFilter / 认为它让 Pod 进 activeQ | fixed（2026-12-02，已澄清为插件间的 cycle 状态存储） |
 | G5 | 不清楚 `SchedulingQueue.Done` 的语义 | fixed（2026-12-02，已复述） |
-| G6 | 失败出口函数名说错 | open |
+| G6 | 失败出口函数名说错 | open（已纠正；需复述谁调用 `handleBindingCycleError`） |
 | G7 | 不理解 `FailureHandler` / `SchedulePod` 是函数字段 | fixed |
 | G8 | 认为 `Scheduler.Run` 负责收集待调度 Pod | fixed（本轮第 1 题答对） |
 | G9 | 阶段 3 跳过 Reserve / Permit | fixed（追2） |
@@ -488,7 +488,7 @@
 - **2026-11-27（第 11 步追问）**：第 2 题 ✅；第 1 题补了 `podStates` / `assumedPods`，仍漏 `n.info.AddPod(pod)`；TTL 说法不准确。待答 1 句。
 - **2026-11-27（第 11 步收口）**：`n.info.AddPod(pod)` 与超配后果答对；G32 关闭，第 11 步通过。
 - **2026-11-30（第 12 步）**：完成细颗粒第 12 步 `bind`。12-1 / 12-4 主干 ✅；12-2 漏 Extender 短路、12-4 误读 `MoveAllToActiveOrBackoffQueue` 语义；`DefaultBinder.Bind` 未答，已给出。两点复述通过，G33 / G34 fixed。**细颗粒 12 步全部通过，下一步终检口述。** 同期重写 `docs/GIT_GUIDE.md` 为新手全指南并推送。
-- **2026-12-02（终检 R1–R3）**：R1 六阶段口述经纠正后通过；确认 `schedulingCycle = schedulePod → assume → Reserve → Permit`，`FinishBinding` 只标记、不删 assumedPods、不销账，Scheduled 事件由 `finishBinding` 成功路径发送。R2 对 `findNodesThatFitPod` / `prioritizeNodes` / `handleBindingCycleError`、`schedulePod` / `findNodesThatPassFilters` / `bind` 做用途与错误交接复述；校正 FitError 的上抛链、Filter 两轮含义、Extender 短路与绑定失败回退。R3 中 G5（`Done` 清理该 Pod 的 in-flight 队列状态，不负责入 activeQ）已通过；G1 的 cache 职责已答对但尚未补全 SchedulingQueue 职责，G2 选节点路径不完整，G3 漏队列事件与 FailureHandler，G4 未复测，G6 答案方向正确但待综合复测。
+- **2026-12-02（终检 R1–R3）**：R1 六阶段口述通过；确认 `schedulingCycle = schedulePod → assume → Reserve → Permit`，`FinishBinding` 只标记、不删 assumedPods、不销账，Scheduled 事件由 `finishBinding` 成功路径发送。R2 对 `findNodesThatFitPod` / `prioritizeNodes` / `handleBindingCycleError`、`schedulePod` / `findNodesThatPassFilters` / `bind` 做用途与错误交接复述；校正 FitError 上抛链、Filter 两轮含义、Extender 短路与绑定失败回退。R3 中 G1–G5 已通过纠正/复述；G6 的失败处理者与调用顺序已讲解，待用户复述确认。
 
 ## 更新规则
 
