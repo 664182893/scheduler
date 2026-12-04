@@ -255,6 +255,12 @@ curl --fail --show-error http://<ClusterIp或ClusterDomain>/v1/chat/completions 
   }'
 ```
 
+```
+curl --location 'http://10.68.146.102:80/v1/chat/completions' \
+  --header 'Authorization: Bearer sk-nYvTXMnrs-Tl6LdnqK0URA' \
+  --header 'Content-Type: application/json' \
+  --data '{"model": "m-20261203182416-42p9p/models" ,"temperature":1.0,"stream": true,"messages":[{"role":"user","content":"用三句话解释什么是 Kubernetes 调度器"}] ,"max_tokens": 256,"temperature": 0.6'}'
+
 - `ClusterIp` / `ClusterDomain` 从抽屉或详情页拿（平台按 `ClusterIp` → `ClusterDomain` 顺序取值）。
 - **`model` 字段取值有坑**：抽屉里的示例用的是后端返回的 `ModelId`（形如 `m-xxxx/DeepSeek-R1-Distill-Qwen-7B`）。**如果报 `model not found`，先用 `GET /v1/models` 看 vLLM 实际注册的名字**——那个名字由 `--served-model-name` 决定。两边对不上时，把 `--served-model-name` 改成与 `ModelId` 后缀一致，或直接调用时用 `/v1/models` 返回的 id。
 
@@ -328,12 +334,12 @@ if first_content is None:
 
 | 项目 | 记录 |
 |---|---|
-| 日期 / 可用区 | |
-| 部署名称 / 部署 ID | |
-| 资源来源 / SKU 或资源组 | |
-| GPU 型号 / 卡数（`GpuCount`） | |
-| 镜像（含 tag） | |
-| 推理引擎 / vLLM 版本（日志里看） | |
+| 日期 / 可用区 | 可用区A|
+| 部署名称 / 部署 ID |deepseek-r1-7b-vllm |
+| 资源来源 / SKU 或资源组 |fdj_buffer |
+| GPU 型号 / 卡数（`GpuCount`） | 2卡|
+| 镜像（含 tag） | registry.gate.yicloud.com.cn/library/vllm-openai:v0.24.0-cu129 |
+| 推理引擎 / vLLM 版本（日志里看） | v0.24.0|
 | 模型名 + 版本 | `DeepSeek-R1-Distill-Qwen-7B` |
 | 启动命令（完整一行） | |
 | 副本数 / TP | |
