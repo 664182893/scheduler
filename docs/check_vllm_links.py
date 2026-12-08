@@ -20,8 +20,11 @@ TARGET = r"D:\fdj\vllm"
 FILES = [
     "DEEPSEEK_VLLM_DEPLOYMENT.md",
     "worksheet-M0-2-tensor-parallel.md",
+    "worksheet-M1-1-paged-attention.md",
+    "worksheet-M1-2-throughput-knee.md",
     "test.py",
     "ttft.py",
+    "kv_alloc_sim.py",
 ]
 
 
