@@ -1,8 +1,8 @@
 # 进度总表
 
-- 最近更新：2026-12-04
-- 当前任务：**M0-2 打开张量并行**
-- 当前粒度：**T1-1 已完成；M0-1 概念学习已完成，学习重心推进到 M0-2；Scheduler 实践延期**
+- 最近更新：2026-12-10
+- 当前任务：**M1-2 找到吞吐的拐点（概念填空，本周值班周纯输入）**
+- 当前粒度：**T1-1 已完成；M0-1 / M0-2 / M1-1 已完成；M 线扩容为 13 张平台实操增强卡；Scheduler 实践延后至 M 线闭环后**
 - 源码版本：kube-scheduler v1.32.0
 - 每日执行：见 `plan/daily-plan.md`
 - 源码位置：各机器用 `scripts/setup-source.*` 拉取；本仓库不提交源码
@@ -15,9 +15,11 @@
 ## 下次入口
 
 1. T1-1 粗颗粒、细颗粒第 2–12 步及终检均已完成；R2 剩余复述按要求跳过并补了参考答案。
-2. M0-1 概念学习已完成：已理解 Prefill、Decode、TTFT 与每 token 耗时的关系；部署实操的 curl 响应与 nvidia-smi 原始记录尚未在本工作区确认。
-3. 当前进入 M0-2「打开张量并行」：先理解 TP=1 / TP=2 如何切分模型、为何通信会影响收益，再用相同模型和请求条件做实测对比（至少 2 卡，不使用全部 8 卡作为默认目标）。TP=1 基线数据若尚未记录，实操时先补齐。
-4. Scheduler T0/T2 实践暂缓至大模型核心区块之后，仍为待办。
+2. M0-1（Console 平台 `DeepSeek-R1-Distill-Qwen-7B` 部署）、M0-2（H200 ×2 TP=1 vs TP=2 实测，`docs/worksheet-M0-2-tensor-parallel.md`）、M1-1（PagedAttention 对比图 + `kv_alloc_sim.py` 模拟，`docs/worksheet-M1-1-paged-attention.md`）均已完成。
+3. 当前进入 **M1-2「找到吞吐的拐点」**（`docs/worksheet-M1-2-throughput-knee.md`）：本周（12/07–12/13）为值班周，先完成 M1-2 概念填空 + M1-3（KV 显存精算与特性原理）+ M2-0（训练显存四巨头与 ZeRO/FSDP）纯输入；下周（12/14–12/20）正常周上 Console 平台做 M1-2 + M1-3 实操（注意 H200 140 GiB 跑 7B 需收紧 `gpu-memory-utilization` 才能打出 Preemption 拐点）。
+4. 硬件与资源基线：内部 Console 平台可用 8–16 卡 H200（推理实操 1–2 卡，M2-2/M2-3 跨机训练直接上 2 机 × 8 卡 = 16 卡）。
+5. Scheduler T0/T2 与 Volcano V 线暂缓至 M 线闭环后恢复，仍为待办。
+6. 跨客户端交接：`docs/ANTIGRAVITY_HANDOFF.md`（Antigravity 已注册 `scheduler` 项目）。
 
 ## 细颗粒第 2 步记录（2026-11-13）
 
@@ -378,19 +380,23 @@
 | V2-2 | Queue 配额 | W7 必做 | ⬜ 未开始 |
 | V3-1 | 给 Volcano 写 plugin | W7 必做 | ⬜ 未开始 |
 
-### 大模型框架（M，9 张）
+### 大模型框架（M，13 张 · 平台实操增强版）
 
-| 卡 | 名称 | 周次 | 状态 | 备注 |
+| 卡 | 名称 | 排期 | 状态 | 备注 |
 |---|---|---|---|---|
-| M0-1 | 让 vLLM 吐出第一个 token | 12/03–12/06 | ✅ 概念学习完成 | 已理解 prefill / decode、TTFT、每 token 耗时；部署实测交付物待确认 |
-| M0-2 | 打开张量并行 | 12/03–12/06 | 🔄 进行中 | 先理解 TP 切分和通信开销，再完成 TP=1 / TP=2 实测对比 |
-| M1-1 | PagedAttention 到底解决了什么 | 12/03–12/06 | ⬜ 未开始 | — |
-| M1-2 | 吞吐拐点 | 12/07–12/13 | ⬜ 未开始 | — |
-| M2-1 | 3D 并行 | 12/07–12/13 | ⬜ 未开始 | — |
-| M2-2 | 跑一次分布式训练 | 12/14–12/20 | ⬜ 未开始 | — |
-| M2-3 | checkpoint 的真实代价 | 12/14–12/20 | ⬜ 未开始 | 尽量复用 M2-2 训练 |
-| M3-1 | 训练任务对调度的真实要求 | 12/14–12/20 | ⬜ 未开始 | 训练需求与调度扩展点映射 |
-| M3-2 | 用 Volcano 调度一个真实训练任务（会师点） | 后续会师 | ⬜ 未开始 | 等 Volcano / Scheduler 实践具备条件后排期 |
+| M0-1 | 让 vLLM 吐出第一个 token | 12/03–12/06 | ✅ 已完成 | Console 平台部署手册 `docs/DEEPSEEK_VLLM_DEPLOYMENT.md`，TP=1 基线已在 M0-2 补齐 |
+| M0-2 | 打开张量并行 | 12/03–12/06 | ✅ 已完成 | H200 ×2 实测 TP=1 vs TP=2 完成，见 `docs/worksheet-M0-2-tensor-parallel.md` |
+| M1-1 | PagedAttention 到底解决了什么 | 12/07–12/08 | ✅ 已完成 | 对比图 + `kv_alloc_sim.py` 模拟完成，见 `docs/worksheet-M1-1-paged-attention.md` |
+| M1-2 | 找到吞吐的拐点（Roofline & Preemption） | 12/10 概念 / 12/19 实操 | 🔄 进行中 | 本周值班周先填 `docs/worksheet-M1-2-throughput-knee.md` 概念题；下周 H200 收紧显存预算压测 |
+| M1-3 | KV Cache 显存精算与推理特性调优 | 12/11 原理 / 12/19 实操 | ⬜ 未开始 | MHA/GQA/MLA 公式 + Chunked Prefill / APC 对比（与 M1-2 复用服务） |
+| M1-4 | 推理引擎对比：vLLM vs SGLang | W2（12/21–12/27） | ⬜ 未开始 | RadixAttention 原理 + Console 平台部署 SGLang 高前缀复用实测 |
+| M1-5 | PD 分离与 KV Transfer | W2（12/21–12/27） | ⬜ 未开始 | 平台级 PD 分离拓扑图（可选双实例 1P1D Demo） |
+| M2-0 | 训练显存四巨头与 ZeRO/FSDP | 12/12–12/13（值班周） | ⬜ 未开始 | 纯推导：7B/70B 显存账本 + FSDP 通信量 |
+| M2-1 | 5D 并行全景与网络拓扑映射 | W2（12/21–12/27） | ⬜ 未开始 | DP/TP+SP/PP/CP/EP + 集群 RoCE/IB 监控映射表 |
+| M2-2 | 16 卡跨机分布式训练 + Profiler | W3 原理 / W4 实操 | ⬜ 未开始 | 2 机 × 8 卡 H200：先跑合成数据最小 DDP/FSDP，抓 NCCL 日志与 Overlap Trace |
+| M2-3 | 训练效率（MFU）与 Checkpoint 代价 | W3 原理 / W4 实操 | ⬜ 未开始 | 复用 M2-2 任务测 Ckpt 耗时与 DCGM GPU 利用率跌落 |
+| M3-1 | 训推负载对调度的真实要求 | W3（12/28–01/03 值班周） | ⬜ 未开始 | 推理 + 训练需求 → K8s/Volcano/网络/存储落点总表 |
+| M3-2 | 内部平台端到端会师 | W4（01/04–01/10） | ⬜ 未开始 | 推理上线基线 + 16 卡 RJob/Volcano 调度时间线与排障闭环 |
 
 > 当前优先推进 M 系列；V 系列与 Scheduler 实践维持待办，按滚动计划后续安排。
 
@@ -491,6 +497,8 @@
 - **2026-11-30（第 12 步）**：完成细颗粒第 12 步 `bind`。12-1 / 12-4 主干 ✅；12-2 漏 Extender 短路、12-4 误读 `MoveAllToActiveOrBackoffQueue` 语义；`DefaultBinder.Bind` 未答，已给出。两点复述通过，G33 / G34 fixed。**细颗粒 12 步全部通过，下一步终检口述。** 同期重写 `docs/GIT_GUIDE.md` 为新手全指南并推送。
 - **2026-12-02（终检完成）**：R1 完整六阶段口述通过；R3 的 G1–G6 全部收口。R2 函数用途与失败交接已完成部分复述与纠正；用户要求跳过剩余复述，已补充 `ScheduleOne` / `assume` / `bindingCycle` 参考答案，不记作独立复述通过。用户确认完整口述已完成，T1-1 终检结束。
 - **2026-12-03（学习重心切换）**：按用户决定暂停 Scheduler 实践，先回到大模型框架线。12/03–12/06 排 M0-1 / M0-2 / M1-1；12/07–12/13 排 M1-2 / M2-1 并留缓冲；12/14–12/20 排 M2-2 / M2-3 / M3-1。当前至少 8 张 GPU 可用，M0-2 只对比 TP=1 与 TP=2。T0/T2 保持未完成并延期，M3-2 等 Volcano/Scheduler 实践后再安排。
+- **2026-12-10**：重新拉取远端到 `1431086`（远端领先 16 个提交；本地旧进度与 worksheet 已 stash 并备份到 `.local-backup/pre-pull-2026-12-09/`）。按远端恢复为 M0-2 当前进度；同步 `AGENTS.md`、`docs/ANTIGRAVITY_HANDOFF.md` 与 Antigravity 技能记录。
+- **2026-12-10（续）**：核对远端实际交付物，将 `M0-2` / `M1-1` 更新为已完成、入口切到 `M1-2`；结合本周值班周（12/07–12/13）与内部 Console 平台 8–16 卡 H200 条件，将 `plan/lm-roadmap.md` 扩容至 13 张平台实操增强卡（补齐 KV 精算/Chunked Prefill/SGLang/PD 分离/显存四巨头与 ZeRO-FSDP/5D 并行 CP-EP/16 卡跨机训练与 Profiler），并滚动重排 `plan/daily-plan.md`（拆散周末实操防过载、修正 H200 7B 拐点实验设计）。
 
 ## 更新规则
 
