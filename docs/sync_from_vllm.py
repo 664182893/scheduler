@@ -31,6 +31,7 @@ FILES = [
     "test.py",
     "ttft.py",
     "kv_alloc_sim.py",
+    "concurrency_sweep_sim.py",
 ]
 
 
